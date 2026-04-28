@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mapa do Bairro - Coordenadas Interativas</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 1100px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 5px;
+            font-size: 26px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+
+        .main-content {
+            display: flex;
+            gap: 25px;
+            flex-wrap: wrap;
+        }
+
+        .map-section {
+            flex: 1;
+            min-width: 550px;
+            position: relative;
+        }
+
+        .map-hint {
+            text-align: center;
+            color: #888;
+            font-size: 12px;
+            margin-top: 8px;
+        }
+
+        .info-section {
+            flex: 0 0 350px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        canvas {
+            border: 2px solid #bbb;
+            border-radius: 10px;
+            background: #f5f5f0;
+            display: block;
+            width: 100%;
+            height: auto;
+            cursor: crosshair;
+        }
+
+        .legend-box {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 15px;
+            border: 1px solid #e0e0e0;
+        }
+
+        .legend-box h3 {
+            margin-bottom: 10px;
+            color: #333;
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .legend-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 13px;
+        }
+
+        .legend-item:hover {
+            background: #e8eaf6;
+        }
+
+        .legend-item.highlighted {
+            background: #c5cae9;
+            font-weight: 600;
+        }
+
+        .legend-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            border: 2px solid rgba(0,0,0,0.3);
+        }
+
+        .question-box {
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            border-radius: 10px;
+            padding: 15px;
+        }
+
+        .question-box h3 {
+            color: #856404;
+            margin-bottom: 10px;
+            font-size: 15px;
+        }
+
+        .question-item {
+            background: white;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 10px;
+            border: 2px solid #e0e0e0;
+            transition: all 0.3s;
+        }
+
+        .question-item.correct {
+            border-color: #4caf50;
+            background: #f1f8e9;
+        }
+
+        .question-item.wrong {
+            border-color: #f44336;
+            background: #fef2f2;
+        }
+
+        .question-text {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 5px;
+        }
+
+        .option-btn {
+            padding: 8px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            background: white;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s;
+            text-align: center;
+        }
+
+        .option-btn:hover {
+            background: #f0f4ff;
+            border-color: #667eea;
+        }
+
+        .option-btn.selected {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+
+        .option-btn.correct-answer {
+            background: #4caf50 !important;
+            color: white !important;
+            border-color: #4caf50 !important;
+        }
+
+        .option-btn.wrong-answer {
+            background: #f44336 !important;
+            color: white !important;
+            border-color: #f44336 !important;
+        }
+
+        .feedback-text {
+            font-size: 12px;
+            margin-top: 6px;
+            font-weight: 600;
+        }
+
+        .feedback-text.correct {
+            color: #4caf50;
+        }
+
+        .feedback-text.wrong {
+            color: #f44336;
+        }
+
+        .coords-display {
+            background: #333;
+            color: #0f0;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        button {
+            flex: 1;
+            min-width: 70px;
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 13px;
+            transition: all 0.3s ease;
+        }
+
+        .btn-reset {
+            background: #f44336;
+            color: white;
+        }
+
+        .btn-reset:hover {
+            background: #d32f2f;
+            transform: translateY(-2px);
+        }
+
+        .btn-hint {
+            background: #ff9800;
+            color: white;
+        }
+
+        .btn-hint:hover {
+            background: #f57c00;
+            transform: translateY(-2px);
+        }
+
+        @media (max-width: 950px) {
+            .main-content {
+                flex-direction: column;
+            }
+            
+            .map-section {
+                min-width: 100%;
+            }
+            
+            .info-section {
+                flex: 1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>
+            <span>🗺️</span> Mapa do Bairro
+            <span>🗺️</span>
+        </h1>
+        <p class="subtitle">Passe o mouse sobre o mapa para ver as coordenadas • Use o grid para localizar os edifícios</p>
+
+        <div class="main-content">
+            <!-- Map Section -->
+            <div class="map-section">
+                <canvas id="mapCanvas" width="650" height="550"></canvas>
+                <div class="map-hint">🖱️ Passe o mouse para ver coordenadas • Coluna (letra) + Linha (número)</div>
+            </div>
+
+            <!-- Info Section -->
+            <div class="info-section">
+                <!-- Coordenadas atuais -->
+                <div class="coords-display" id="coordsDisplay">
+                    📍 Passe o mouse sobre o mapa
+                </div>
+
+                <!-- Legenda -->
+                <div class="legend-box">
+                    <h3>🏢 Edifícios do Bairro</h3>
+                    <p style="font-size:11px; color:#888; margin-bottom:10px;">Clique no nome para destacar no mapa</p>
+                    <div class="legend-grid" id="legendGrid">
+                        <!-- Preenchido pelo JavaScript -->
+                    </div>
+                </div>
+
+                <!-- Questões -->
+                <div class="question-box">
+                    <h3>📝 Questões</h3>
+                    
+                    <!-- Questão I -->
+                    <div class="question-item" id="questionI">
+                        <div class="question-text">I. A localização Q5 se refere a qual edifício?</div>
+                        <div class="options-grid">
+                            <button class="option-btn" onclick="answerQuestion('I', 'a')">a) Cinema</button>
+                            <button class="option-btn" onclick="answerQuestion('I', 'b')">b) Posto</button>
+                            <button class="option-btn" onclick="answerQuestion('I', 'c')">c) Restaurante</button>
+                            <button class="option-btn" onclick="answerQuestion('I', 'd')">d) Supermercado</button>
+                        </div>
+                        <div class="feedback-text" id="feedbackI"></div>
+                    </div>
+
+                    <!-- Questão II -->
+                    <div class="question-item" id="questionII">
+                        <div class="question-text">II. A localização do posto é:</div>
+                        <div class="options-grid">
+                            <button class="option-btn" onclick="answerQuestion('II', 'a')">a) H7</button>
+                            <button class="option-btn" onclick="answerQuestion('II', 'b')">b) M1</button>
+                            <button class="option-btn" onclick="answerQuestion('II', 'c')">c) L5</button>
+                            <button class="option-btn" onclick="answerQuestion('II', 'd')">d) G5</button>
+                        </div>
+                        <div class="feedback-text" id="feedbackII"></div>
+                    </div>
+                </div>
+
+                <!-- Controles -->
+                <div class="btn-group">
+                    <button class="btn-hint" onclick="showAllBuildings()">🔍 Mostrar Todos</button>
+                    <button class="btn-reset" onclick="resetQuestions()">🔄 Resetar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Canvas setup
+        const canvas = document.getElementById('mapCanvas');
+        const ctx = canvas.getContext('2d');
+        const WIDTH = canvas.width;
+        const HEIGHT = canvas.height;
+
+        // Configuração do grid
+        const GRID_LEFT = 60;
+        const GRID_TOP = 30;
+        const GRID_RIGHT = 610;
+        const GRID_BOTTOM = 490;
+        
+        const COLUMNS = ['F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q'];
+        const ROWS = 10;
+        
+        const cellWidth = (GRID_RIGHT - GRID_LEFT) / COLUMNS.length;
+        const cellHeight = (GRID_BOTTOM - GRID_TOP) / ROWS;
+
+        // Edifícios com suas coordenadas
+        const buildings = [
+            { name: 'Igreja', col: 'H', row: 9, color: '#8d6e63', icon: '⛪' },
+            { name: 'Posto', col: 'G', row: 5, color: '#f44336', icon: '⛽' },
+            { name: 'Restaurante', col: 'M', row: 10, color: '#ff9800', icon: '🍽️' },
+            { name: 'Supermercado', col: 'Q', row: 8, color: '#4caf50', icon: '🏪' },
+            { name: 'Cinema', col: 'Q', row: 5, color: '#2196f3', icon: '🎬' },
+            { name: 'Escola', col: 'M', row: 2, color: '#ffc107', icon: '🏫' },
+            { name: 'Fábrica', col: 'I', row: 2, color: '#795548', icon: '🏭' },
+            { name: 'Prédio Grande', col: 'Q', row: 1, color: '#607d8b', icon: '🏢' },
+            { name: 'Praça/Chafariz', col: 'L', row: 6, color: '#00bcd4', icon: '⛲' }
+        ];
+
+        let highlightedBuilding = null;
+        let hoveredCoords = null;
+        let showAllMode = false;
+
+        // Conversão de coordenadas
+        function getColIndex(col) {
+            return COLUMNS.indexOf(col);
+        }
+
+        function colRowToPixel(col, row) {
+            const colIndex = getColIndex(col);
+            const x = GRID_LEFT + colIndex * cellWidth + cellWidth / 2;
+            const y = GRID_BOTTOM - (row - 1) * cellHeight - cellHeight / 2;
+            return { x, y };
+        }
+
+        function pixelToColRow(px, py) {
+            const colIndex = Math.floor((px - GRID_LEFT) / cellWidth);
+            const row = ROWS - Math.floor((py - GRID_TOP) / cellHeight);
+            
+            if (colIndex >= 0 && colIndex < COLUMNS.length && row >= 1 && row <= ROWS) {
+                return { col: COLUMNS[colIndex], row };
+            }
+            return null;
+        }
+
+        // Desenho
+        function drawGrid() {
+            // Fundo do mapa
+            ctx.fillStyle = '#f5f5f0';
+            ctx.fillRect(0, 0, WIDTH, HEIGHT);
+            
+            // Área do grid
+            ctx.fillStyle = '#e8e4d9';
+            ctx.fillRect(GRID_LEFT, GRID_TOP, GRID_RIGHT - GRID_LEFT, GRID_BOTTOM - GRID_TOP);
+            
+            // Linhas de grade
+            ctx.strokeStyle = '#ccc';
+            ctx.lineWidth = 1;
+            
+            // Linhas verticais
+            for (let i = 0; i <= COLUMNS.length; i++) {
+                const x = GRID_LEFT + i * cellWidth;
+                ctx.beginPath();
+                ctx.moveTo(x, GRID_TOP);
+                ctx.lineTo(x, GRID_BOTTOM);
+                ctx.stroke();
+            }
+            
+            // Linhas horizontais
+            for (let i = 0; i <= ROWS; i++) {
+                const y = GRID_TOP + i * cellHeight;
+                ctx.beginPath();
+                ctx.moveTo(GRID_LEFT, y);
+                ctx.lineTo(GRID_RIGHT, y);
+                ctx.stroke();
+            }
+            
+            // Destacar ruas principais (colunas J-K, linha 9)
+            ctx.fillStyle = 'rgba(0,0,0,0.06)';
+            
+            const jX = GRID_LEFT + getColIndex('J') * cellWidth;
+            const kX = GRID_LEFT + getColIndex('K') * cellWidth;
+            ctx.fillRect(jX, GRID_TOP, cellWidth, GRID_BOTTOM - GRID_TOP);
+            ctx.fillRect(kX, GRID_TOP, cellWidth, GRID_BOTTOM - GRID_TOP);
+            
+            const row9Y = GRID_BOTTOM - (9 - 1) * cellHeight - cellHeight;
+            ctx.fillRect(GRID_LEFT, row9Y, GRID_RIGHT - GRID_LEFT, cellHeight);
+            
+            // Rótulos das colunas (letras) - NA PARTE INFERIOR (como eixo X)
+            ctx.fillStyle = '#333';
+            ctx.font = 'bold 14px "Segoe UI"';
+            ctx.textAlign = 'center';
+            for (let i = 0; i < COLUMNS.length; i++) {
+                const x = GRID_LEFT + i * cellWidth + cellWidth / 2;
+                // Fundo para destaque
+                ctx.fillStyle = 'rgba(255,255,255,0.8)';
+                ctx.fillRect(x - 12, GRID_BOTTOM + 4, 24, 20);
+                ctx.fillStyle = '#333';
+                ctx.fillText(COLUMNS[i], x, GRID_BOTTOM + 18);
+            }
+            
+            // Rótulos das linhas (números) - NA ESQUERDA (como eixo Y)
+            ctx.textAlign = 'right';
+            for (let i = 1; i <= ROWS; i++) {
+                const y = GRID_BOTTOM - (i - 1) * cellHeight - cellHeight / 2 + 5;
+                // Fundo para destaque
+                ctx.fillStyle = 'rgba(255,255,255,0.8)';
+                ctx.fillRect(GRID_LEFT - 30, y - 12, 22, 18);
+                ctx.fillStyle = '#333';
+                ctx.fillText(i, GRID_LEFT - 12, y);
+            }
+            
+            // Borda do grid
+            ctx.strokeStyle = '#999';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(GRID_LEFT, GRID_TOP, GRID_RIGHT - GRID_LEFT, GRID_BOTTOM - GRID_TOP);
+            
+            // Título do eixo X (Colunas) - abaixo
+            ctx.fillStyle = '#555';
+            ctx.font = 'bold 12px "Segoe UI"';
+            ctx.textAlign = 'center';
+            ctx.fillText('COLUNAS', GRID_LEFT + (GRID_RIGHT - GRID_LEFT) / 2, GRID_BOTTOM + 38);
+            
+            // Título do eixo Y (Linhas) - à esquerda
+            ctx.save();
+            ctx.translate(GRID_LEFT - 42, GRID_TOP + (GRID_BOTTOM - GRID_TOP) / 2);
+            ctx.rotate(-Math.PI / 2);
+            ctx.fillText('LINHAS', 0, 0);
+            ctx.restore();
+        }
+
+        function drawBuilding(building, isHighlighted = false, alpha = 1) {
+            const { x, y } = colRowToPixel(building.col, building.row);
+            const size = isHighlighted ? 18 : 14;
+            
+            ctx.globalAlpha = alpha;
+            
+            // Sombra do edifício
+            if (isHighlighted) {
+                ctx.fillStyle = 'rgba(0,0,0,0.15)';
+                ctx.beginPath();
+                ctx.arc(x + 2, y + 2, size + 3, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            
+            // Círculo do edifício
+            ctx.fillStyle = building.color;
+            ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(x, y, size, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            
+            // Ícone
+            ctx.fillStyle = 'white';
+            ctx.font = `${isHighlighted ? '16' : '12'}px "Segoe UI"`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(building.icon, x, y);
+            
+            // Nome do edifício (sem coordenadas)
+            ctx.fillStyle = '#333';
+            ctx.font = `${isHighlighted ? 'bold 12' : '11'}px "Segoe UI"`;
+            ctx.textBaseline = 'bottom';
+            ctx.fillText(building.name, x, y - size - 10);
+            
+            ctx.globalAlpha = 1;
+        }
+
+        function drawHighlightedCell(col, row) {
+            if (!col || !row) return;
+            
+            const colIndex = getColIndex(col);
+            if (colIndex < 0) return;
+            
+            const x = GRID_LEFT + colIndex * cellWidth;
+            const y = GRID_BOTTOM - (row - 1) * cellHeight - cellHeight;
+            
+            ctx.fillStyle = 'rgba(102, 126, 234, 0.15)';
+            ctx.fillRect(x, y, cellWidth, cellHeight);
+            
+            ctx.strokeStyle = '#667eea';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([4, 2]);
+            ctx.strokeRect(x + 1, y + 1, cellWidth - 2, cellHeight - 2);
+            ctx.setLineDash([]);
+            
+            // Mostrar coordenadas da célula destacada
+            ctx.fillStyle = 'rgba(102, 126, 234, 0.9)';
+            ctx.font = 'bold 12px "Segoe UI"';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(`${col}${row}`, x + cellWidth / 2, y + cellHeight / 2);
+        }
+
+        function render() {
+            ctx.clearRect(0, 0, WIDTH, HEIGHT);
+            drawGrid();
+            
+            // Destacar célula sob o mouse
+            if (hoveredCoords) {
+                drawHighlightedCell(hoveredCoords.col, hoveredCoords.row);
+            }
+            
+            // Destacar célula do edifício selecionado
+            if (highlightedBuilding && !showAllMode) {
+                drawHighlightedCell(highlightedBuilding.col, highlightedBuilding.row);
+            }
+            
+            // Desenhar edifícios
+            buildings.forEach(building => {
+                const isHighlighted = (highlightedBuilding && highlightedBuilding.name === building.name);
+                const alpha = showAllMode ? 1 : (highlightedBuilding ? (isHighlighted ? 1 : 0.4) : 1);
+                drawBuilding(building, isHighlighted, alpha);
+            });
+        }
+
+        // Atualizar legenda
+        function updateLegend() {
+            const legendGrid = document.getElementById('legendGrid');
+            legendGrid.innerHTML = '';
+            
+            buildings.forEach(building => {
+                const item = document.createElement('div');
+                item.className = 'legend-item';
+                if (highlightedBuilding && highlightedBuilding.name === building.name) {
+                    item.classList.add('highlighted');
+                }
+                
+                item.innerHTML = `
+                    <div class="legend-dot" style="background:${building.color};"></div>
+                    <span>${building.icon} ${building.name}</span>
+                `;
+                
+                item.addEventListener('click', () => {
+                    highlightedBuilding = building;
+                    showAllMode = false;
+                    render();
+                    updateLegend();
+                    updateCoordsDisplay(null, null, building.name);
+                });
+                
+                legendGrid.appendChild(item);
+            });
+        }
+
+        function updateCoordsDisplay(col, row, name) {
+            const display = document.getElementById('coordsDisplay');
+            if (name) {
+                display.innerHTML = `📍 <strong>${name}</strong> selecionado — use o grid para descobrir suas coordenadas`;
+            } else if (col && row) {
+                display.innerHTML = `📍 Coordenadas atuais: <strong>${col}${row}</strong>`;
+            } else {
+                display.innerHTML = '📍 Passe o mouse sobre o mapa';
+            }
+        }
+
+        // Event listeners
+        canvas.addEventListener('mousemove', function(e) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = WIDTH / rect.width;
+            const scaleY = HEIGHT / rect.height;
+            
+            const mouseX = (e.clientX - rect.left) * scaleX;
+            const mouseY = (e.clientY - rect.top) * scaleY;
+            
+            const coords = pixelToColRow(mouseX, mouseY);
+            
+            if (coords) {
+                hoveredCoords = coords;
+                canvas.style.cursor = 'pointer';
+                updateCoordsDisplay(coords.col, coords.row, null);
+            } else {
+                hoveredCoords = null;
+                canvas.style.cursor = 'crosshair';
+                if (!highlightedBuilding) {
+                    updateCoordsDisplay(null, null, null);
+                } else {
+                    updateCoordsDisplay(null, null, highlightedBuilding.name);
+                }
+            }
+            
+            render();
+        });
+
+        canvas.addEventListener('click', function(e) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = WIDTH / rect.width;
+            const scaleY = HEIGHT / rect.height;
+            
+            const mouseX = (e.clientX - rect.left) * scaleX;
+            const mouseY = (e.clientY - rect.top) * scaleY;
+            
+            // Verificar se clicou em algum edifício
+            let clickedBuilding = null;
+            for (let building of buildings) {
+                const { x, y } = colRowToPixel(building.col, building.row);
+                const dist = Math.sqrt((mouseX - x) ** 2 + (mouseY - y) ** 2);
+                if (dist < 18) {
+                    clickedBuilding = building;
+                    break;
+                }
+            }
+            
+            if (clickedBuilding) {
+                highlightedBuilding = clickedBuilding;
+                showAllMode = false;
+                updateCoordsDisplay(null, null, clickedBuilding.name);
+            } else {
+                highlightedBuilding = null;
+                if (hoveredCoords) {
+                    updateCoordsDisplay(hoveredCoords.col, hoveredCoords.row, null);
+                } else {
+                    updateCoordsDisplay(null, null, null);
+                }
+            }
+            
+            render();
+            updateLegend();
+        });
+
+        canvas.addEventListener('mouseleave', function() {
+            hoveredCoords = null;
+            if (highlightedBuilding) {
+                updateCoordsDisplay(null, null, highlightedBuilding.name);
+            } else {
+                updateCoordsDisplay(null, null, null);
+            }
+            render();
+        });
+
+        // Funções dos botões
+        function showAllBuildings() {
+            showAllMode = !showAllMode;
+            if (showAllMode) {
+                highlightedBuilding = null;
+                updateCoordsDisplay(null, null, null);
+            }
+            render();
+            updateLegend();
+        }
+
+        function answerQuestion(questionNum, option) {
+            const questionEl = document.getElementById('question' + questionNum);
+            const feedbackEl = document.getElementById('feedback' + questionNum);
+            const buttons = questionEl.querySelectorAll('.option-btn');
+            
+            // Resetar botões
+            buttons.forEach(btn => {
+                btn.classList.remove('selected', 'correct-answer', 'wrong-answer');
+            });
+            
+            // Marcar botão selecionado
+            const selectedBtn = questionEl.querySelector(`.option-btn:nth-child(${option === 'a' ? 1 : option === 'b' ? 2 : option === 'c' ? 3 : 4})`);
+            
+            let correctOption;
+            
+            if (questionNum === 'I') {
+                correctOption = 'a'; // Cinema → Q5
+            } else {
+                correctOption = 'd'; // Posto → G5
+            }
+            
+            if (option === correctOption) {
+                selectedBtn.classList.add('correct-answer');
+                questionEl.classList.add('correct');
+                questionEl.classList.remove('wrong');
+                feedbackEl.textContent = '✅ Correto!';
+                feedbackEl.className = 'feedback-text correct';
+                
+                // Destacar edifício correspondente no mapa
+                if (questionNum === 'I') {
+                    const building = buildings.find(b => b.name === 'Cinema');
+                    if (building) {
+                        highlightedBuilding = building;
+                        showAllMode = false;
+                        updateCoordsDisplay(null, null, building.name);
+                    }
+                } else {
+                    const building = buildings.find(b => b.name === 'Posto');
+                    if (building) {
+                        highlightedBuilding = building;
+                        showAllMode = false;
+                        updateCoordsDisplay(null, null, building.name);
+                    }
+                }
+                render();
+                updateLegend();
+            } else {
+                selectedBtn.classList.add('wrong-answer');
+                questionEl.classList.add('wrong');
+                questionEl.classList.remove('correct');
+                feedbackEl.textContent = '❌ Incorreto. Tente novamente!';
+                feedbackEl.className = 'feedback-text wrong';
+                
+                // Mostrar a resposta correta
+                setTimeout(() => {
+                    const correctBtn = questionEl.querySelector(`.option-btn:nth-child(${correctOption === 'a' ? 1 : correctOption === 'b' ? 2 : correctOption === 'c' ? 3 : 4})`);
+                    correctBtn.classList.add('correct-answer');
+                }, 500);
+            }
+        }
+
+        function resetQuestions() {
+            ['I', 'II'].forEach(num => {
+                const questionEl = document.getElementById('question' + num);
+                const feedbackEl = document.getElementById('feedback' + num);
+                const buttons = questionEl.querySelectorAll('.option-btn');
+                
+                questionEl.classList.remove('correct', 'wrong');
+                feedbackEl.textContent = '';
+                feedbackEl.className = 'feedback-text';
+                buttons.forEach(btn => {
+                    btn.classList.remove('selected', 'correct-answer', 'wrong-answer');
+                });
+            });
+            
+            highlightedBuilding = null;
+            showAllMode = false;
+            updateCoordsDisplay(null, null, null);
+            render();
+            updateLegend();
+        }
+
+        // Inicializar
+        updateLegend();
+        render();
+    </script>
+</body>
+</html>
